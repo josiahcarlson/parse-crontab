@@ -167,6 +167,19 @@ class TestCrontab(unittest.TestCase):
         self.assertRaises(ValueError, lambda: CronTab('* * * DEC/7 * *'))
         self.assertRaises(ValueError, lambda: CronTab('* * * * MON/7 *'))
 
+    def test_wrapped_ranges(self):
+        schedule = CronTab('55-5 * * * *', loop=True)
+        for minute in range(60):
+            now = datetime.datetime(2026, 12, 1, 8, minute)
+            self.assertEqual(schedule.test(now), minute >= 55 or minute <= 5)
+
+        self.assertEqual(CronTab('55-5/3 * * * *', loop=True),
+                         CronTab('55,58,1,4 * * * *'))
+        self.assertEqual(CronTab('0 0 * nov-feb/2 *', loop=True),
+                         CronTab('0 0 * nov,jan *'))
+        self.assertEqual(CronTab('0 0 * * fri-tue/2', loop=True),
+                         CronTab('0 0 * * fri,sun,tue'))
+
     def test_previous(self):
         schedule = CronTab('0 * * * *')
         ts = datetime.datetime(2014, 6, 6, 9, 0, 0)

@@ -324,9 +324,11 @@ class _Matcher(object):
             if start <= end:
                 return set(range(start, end+1, increment or 1))
 
-            right = set(range(end, _end_limit + 1, increment or 1))
-            first = max(right, default=end + (increment or 1)) % _end_limit
-            return set(range(first, start+1, increment or 1)) | right
+            # Step through one continuous range, then wrap into the field.
+            # Use the actual field width so Sunday (0 or 7) counts only once.
+            width = _end - _start + 1
+            return set(_start + (value - _start) % width
+                       for value in range(start, end + width + 1, increment or 1))
 
         _start, _end = _ranges[which]
         _end_limit = _end
