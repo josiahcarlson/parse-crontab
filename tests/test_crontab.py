@@ -2,6 +2,7 @@
 from collections import namedtuple
 import datetime
 import unittest
+import warnings
 
 import pytz
 import dateutil.tz
@@ -176,6 +177,22 @@ class TestCrontab(unittest.TestCase):
             previous = schedule.previous(ts, default_utc=True)
             self.assertTrue(-3600 <= previous <= 0, previous)
             ts += datetime.timedelta(seconds=1)
+
+    def test_default_utc_warning(self):
+        schedule = CronTab('0 0 * * *')
+        timestamp = 1700000000
+        for method in (schedule.next, schedule.previous):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always', FutureWarning)
+                result = method(timestamp)
+                self.assertEqual(result, method(timestamp, default_utc=False))
+            self.assertEqual(len(caught), 1)
+            self.assertEqual(caught[0].category, FutureWarning)
+            message = str(caught[0].message)
+            self.assertIn('local time', message)
+            self.assertIn('default_utc=False', message)
+            self.assertIn('default_utc=True', message)
+            self.assertNotIn('0.22.0', message)
 
     def test_timezones_pytz(self):
         s = CronTab('0 9 13 3 * 2016')
