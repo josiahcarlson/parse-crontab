@@ -57,14 +57,9 @@ _aliases = {
 }
 
 WARNING_CHANGE_MESSAGE = '''\
-Version 0.22.0+ of crontab will use datetime.utcnow() and
-datetime.utcfromtimestamp() instead of datetime.now() and
-datetime.fromtimestamp() as was previous. This had been a bug, which will be
-remedied. If you would like to keep the *old* behavior:
-`ct.next(..., default_utc=False)` . If you want to use the new behavior *now*:
-`ct.next(..., default_utc=True)`. If you pass a datetime object with a tzinfo
-attribute that is not None, timezones will *just work* to the best of their
-ability. There are tests...'''
+CronTab currently uses local time for the current time and Unix timestamps
+when default_utc is omitted. Pass default_utc=False to keep this behavior
+or default_utc=True to use UTC. This option does not convert datetime objects.'''
 
 
 if sys.version_info >= (3, 0):
