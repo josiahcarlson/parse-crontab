@@ -99,7 +99,31 @@ class TestCrontab(unittest.TestCase):
         self._run_test('0 5 * * fri *', 7*86400, datetime.datetime(2016, 3, 25, 5), 7*86400)
         self._run_test('* * * * Fri *', 6*86400+1, datetime.datetime(2016, 3, 25, 23, 59, 59), 6*86400+1)
         self._run_test('* * * * Fri *', 60, datetime.datetime(2016, 3, 25, 23, 56), 60)
-        self._run_test('* * 13 * Fri *', 181*86400+1, datetime.datetime(2015, 11, 13, 23, 59, 59), 181*86400+1)
+        # Both day fields restricted: standard cron runs when either
+        # matches, so after Friday the 13th the next match is the
+        # following Friday, not the next Friday the 13th.
+        self._run_test('* * 13 * Fri *', 6*86400+1, datetime.datetime(2015, 11, 13, 23, 59, 59), 6*86400+1)
+
+    def test_day_of_month_or_day_of_week(self):
+        ct = CronTab('0 0 13 * 5')
+        days = [datetime.datetime(2026, 1, 1) + datetime.timedelta(days=i)
+                for i in range(365)]
+        # Every Friday plus every 13th (Friday the 13ths counted once).
+        self.assertEqual(len([d for d in days if ct.test(d)]), 61)
+        self.assertTrue(ct.test(datetime.datetime(2026, 1, 2)))   # Friday
+        self.assertTrue(ct.test(datetime.datetime(2026, 1, 13)))  # the 13th
+        self.assertFalse(ct.test(datetime.datetime(2026, 1, 14)))
+        self.assertEqual(
+            ct.next(datetime.datetime(2026, 1, 1), default_utc=True,
+                    return_datetime=True),
+            datetime.datetime(2026, 1, 2))
+        self.assertEqual(
+            ct.previous(datetime.datetime(2026, 1, 20), default_utc=True,
+                        return_datetime=True),
+            datetime.datetime(2026, 1, 16))
+        # A wildcard in either day field leaves the other in charge.
+        self.assertFalse(CronTab('0 0 13 * *').test(datetime.datetime(2026, 1, 2)))
+        self.assertFalse(CronTab('0 0 * * 5').test(datetime.datetime(2026, 1, 13)))
 
     def test_last_day(self):
         self._run_test('0 0 L 2 ?', 28*86400, datetime.datetime(2011, 1, 31))
