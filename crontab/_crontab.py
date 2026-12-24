@@ -443,6 +443,19 @@ class CronTab(object):
             attr = attr() % 7
         return self.matchers[index](attr, dt)
 
+    def _test_day_match(self, dt):
+        '''
+        Test the day fields against the given datetime. As in standard
+        cron, if both the day of month and day of week fields are
+        restricted (neither is '*' or '?'), the day matches when either
+        field matches; otherwise both fields must match.
+        '''
+        day = self._test_match(DAY_OFFSET, dt)
+        weekday = self._test_match(WEEK_OFFSET, dt)
+        if not self.matchers.day.any and not self.matchers.weekday.any:
+            return day or weekday
+        return day and weekday
+
     def next(self, now=None, increments=_increments, delta=True, default_utc=WARN_CHANGE, return_datetime=False):
         '''
         How long to wait in seconds before this crontab entry can next be
@@ -477,8 +490,17 @@ class CronTab(object):
         # magnitude faster in basically all cases.
         to_test = ENTRIES - 1
         while to_test >= 0:
-            if not self._test_match(to_test, future):
-                inc = increments[to_test](future, self.matchers)
+            if to_test in (DAY_OFFSET, WEEK_OFFSET):
+                # The two day fields are tested together (see
+                # _test_day_match); when they do not match, no time on
+                # this day can match, so step a whole day.
+                matched = self._test_day_match(future)
+                step = WEEK_OFFSET
+            else:
+                matched = self._test_match(to_test, future)
+                step = to_test
+            if not matched:
+                inc = increments[step](future, self.matchers)
                 future += inc
                 for i in xrange(0, to_test):
                     future = increments[ENTRIES+i](future, inc)
@@ -494,6 +516,7 @@ class CronTab(object):
 
         # verify the match
         match = [self._test_match(i, future) for i in xrange(ENTRIES)]
+        match[DAY_OFFSET] = match[WEEK_OFFSET] = self._test_day_match(future)
         _assert(all(match),
             "\nYou have discovered a bug with crontab, please notify the\n" \
             "author with the following information:\n" \
@@ -523,7 +546,10 @@ class CronTab(object):
         if isinstance(entry, _number_types):
             entry = datetime.utcfromtimestamp(entry)
         for index in xrange(ENTRIES):
-            if not self._test_match(index, entry):
+            if index in (DAY_OFFSET, WEEK_OFFSET):
+                if not self._test_day_match(entry):
+                    return False
+            elif not self._test_match(index, entry):
                 return False
         return True
 
